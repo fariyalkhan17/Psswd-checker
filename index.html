@@ -1,0 +1,533 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Password Strength Checker</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;600;800&display=swap" rel="stylesheet"/>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0a0a0c;
+    --surface: #111115;
+    --border: #222228;
+    --text: #e8e8f0;
+    --muted: #55556a;
+    --weak: #ff3b5c;
+    --medium: #f5a623;
+    --strong: #00e5a0;
+    --accent: #6c63ff;
+    --mono: 'Space Mono', monospace;
+    --sans: 'Syne', sans-serif;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1.5rem;
+    overflow-x: hidden;
+  }
+
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 0;
+    opacity: 0.5;
+  }
+
+  .wrapper {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    max-width: 520px;
+  }
+
+  .header {
+    margin-bottom: 2.5rem;
+    animation: slideDown 0.6s cubic-bezier(0.22,1,0.36,1) both;
+  }
+  .header-label {
+    font-family: var(--mono);
+    font-size: 0.65rem;
+    letter-spacing: 0.25em;
+    color: var(--muted);
+    text-transform: uppercase;
+    margin-bottom: 0.5rem;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+  .header-label::before {
+    content: '';
+    display: inline-block;
+    width: 20px; height: 1px;
+    background: var(--accent);
+  }
+  h1 {
+    font-family: var(--sans);
+    font-weight: 800;
+    font-size: clamp(2rem, 6vw, 3rem);
+    line-height: 1;
+    letter-spacing: -0.02em;
+    color: var(--text);
+  }
+  h1 span {
+    color: var(--accent);
+  }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 2px;
+    padding: 2rem;
+    animation: fadeUp 0.7s cubic-bezier(0.22,1,0.36,1) 0.1s both;
+  }
+
+  .input-group {
+    position: relative;
+    margin-bottom: 1.5rem;
+  }
+  .input-label {
+    font-family: var(--mono);
+    font-size: 0.6rem;
+    letter-spacing: 0.2em;
+    color: var(--muted);
+    text-transform: uppercase;
+    display: block;
+    margin-bottom: 0.6rem;
+  }
+  .input-wrap {
+    position: relative;
+  }
+  input[type="text"], input[type="password"] {
+    width: 100%;
+    background: #0d0d11;
+    border: 1px solid var(--border);
+    border-radius: 2px;
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 1rem;
+    padding: 0.9rem 3rem 0.9rem 1rem;
+    outline: none;
+    transition: border-color 0.2s, box-shadow 0.2s;
+    letter-spacing: 0.05em;
+  }
+  input:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(108,99,255,0.12);
+  }
+  .toggle-btn {
+    position: absolute;
+    right: 0.9rem;
+    top: 50%;
+    transform: translateY(-50%);
+    background: none;
+    border: none;
+    cursor: pointer;
+    color: var(--muted);
+    padding: 0;
+    display: flex;
+    align-items: center;
+    transition: color 0.2s;
+  }
+  .toggle-btn:hover { color: var(--text); }
+  .toggle-btn svg { width: 18px; height: 18px; }
+
+  .strength-section { margin-bottom: 1.5rem; }
+  .strength-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 0.7rem;
+  }
+  .strength-label {
+    font-family: var(--mono);
+    font-size: 0.6rem;
+    letter-spacing: 0.2em;
+    color: var(--muted);
+    text-transform: uppercase;
+  }
+  .strength-text {
+    font-family: var(--mono);
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    transition: color 0.4s;
+  }
+  .strength-text.weak   { color: var(--weak); }
+  .strength-text.medium { color: var(--medium); }
+  .strength-text.strong { color: var(--strong); }
+  .strength-text.empty  { color: var(--muted); }
+
+  .bar-track {
+    height: 4px;
+    background: var(--border);
+    border-radius: 2px;
+    overflow: hidden;
+    position: relative;
+  }
+  .bar-fill {
+    height: 100%;
+    width: 0%;
+    border-radius: 2px;
+    transition: width 0.5s cubic-bezier(0.22,1,0.36,1), background 0.4s;
+  }
+  .bar-fill.weak   { background: var(--weak);   width: 33%; }
+  .bar-fill.medium { background: var(--medium);  width: 66%; }
+  .bar-fill.strong { background: var(--strong);  width: 100%; }
+
+  .score-dots {
+    display: flex;
+    gap: 5px;
+    margin-top: 0.7rem;
+  }
+  .dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--border);
+    transition: background 0.35s, transform 0.35s;
+  }
+  .dot.active { transform: scale(1.3); }
+  .dot.weak   { background: var(--weak); }
+  .dot.medium { background: var(--medium); }
+  .dot.strong { background: var(--strong); }
+
+  .criteria-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.5rem;
+    margin-bottom: 1.5rem;
+  }
+  .criterion {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    padding: 0.6rem 0.8rem;
+    border: 1px solid var(--border);
+    border-radius: 2px;
+    transition: border-color 0.3s, background 0.3s;
+    background: transparent;
+  }
+  .criterion.met {
+    border-color: rgba(0,229,160,0.3);
+    background: rgba(0,229,160,0.04);
+  }
+  .criterion.unmet {
+    border-color: var(--border);
+    background: transparent;
+  }
+  .criterion-icon {
+    width: 16px; height: 16px;
+    flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 0.8rem;
+    transition: opacity 0.3s;
+  }
+  .criterion.met .criterion-icon  { color: var(--strong); }
+  .criterion.unmet .criterion-icon { color: var(--muted); }
+  .criterion-text {
+    font-family: var(--mono);
+    font-size: 0.6rem;
+    letter-spacing: 0.08em;
+    color: var(--muted);
+    text-transform: uppercase;
+    transition: color 0.3s;
+  }
+  .criterion.met .criterion-text { color: var(--text); }
+
+  .suggestions { border-top: 1px solid var(--border); padding-top: 1.25rem; }
+  .suggestions-label {
+    font-family: var(--mono);
+    font-size: 0.6rem;
+    letter-spacing: 0.2em;
+    color: var(--muted);
+    text-transform: uppercase;
+    margin-bottom: 0.75rem;
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+  }
+  .suggestions-label::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+  .suggestion-list { list-style: none; display: flex; flex-direction: column; gap: 0.4rem; }
+  .suggestion-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.5rem;
+    font-size: 0.8rem;
+    color: var(--muted);
+    line-height: 1.5;
+    animation: fadeIn 0.3s ease both;
+  }
+  .suggestion-item::before {
+    content: '→';
+    font-family: var(--mono);
+    color: var(--accent);
+    font-size: 0.7rem;
+    margin-top: 0.1rem;
+    flex-shrink: 0;
+  }
+  .no-suggestions {
+    font-family: var(--mono);
+    font-size: 0.7rem;
+    color: var(--strong);
+    letter-spacing: 0.05em;
+  }
+
+  .entropy-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0.8rem 1rem;
+    background: #0d0d11;
+    border: 1px solid var(--border);
+    border-radius: 2px;
+    margin-bottom: 1.5rem;
+  }
+  .entropy-label {
+    font-family: var(--mono);
+    font-size: 0.6rem;
+    letter-spacing: 0.15em;
+    color: var(--muted);
+    text-transform: uppercase;
+  }
+  .entropy-value {
+    font-family: var(--mono);
+    font-size: 0.8rem;
+    color: var(--text);
+    transition: color 0.4s;
+  }
+  .entropy-value.weak   { color: var(--weak); }
+  .entropy-value.medium { color: var(--medium); }
+  .entropy-value.strong { color: var(--strong); }
+
+  @keyframes slideDown {
+    from { opacity: 0; transform: translateY(-20px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(24px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateX(-6px); }
+    to   { opacity: 1; transform: translateX(0); }
+  }
+
+  @media (max-width: 400px) {
+    .criteria-grid { grid-template-columns: 1fr; }
+    .card { padding: 1.4rem; }
+  }
+</style>
+</head>
+<body>
+
+<div class="wrapper">
+  <div class="header">
+    <p class="header-label">Security Tool</p>
+    <h1>Pass<span>word</span><br/>Strength</h1>
+  </div>
+
+  <div class="card">
+    <div class="input-group">
+      <label class="input-label" for="password">Enter your password</label>
+      <div class="input-wrap">
+        <input type="password" id="password" placeholder="Type a password…" autocomplete="off" spellcheck="false"/>
+        <button class="toggle-btn" id="toggleBtn" aria-label="Toggle visibility">
+          <svg id="eyeIcon" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.477 0 8.268 2.943 9.542 7-1.274 4.057-5.065 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
+            <circle cx="12" cy="12" r="3"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <div class="strength-section">
+      <div class="strength-header">
+        <span class="strength-label">Strength</span>
+        <span class="strength-text empty" id="strengthText">—</span>
+      </div>
+      <div class="bar-track">
+        <div class="bar-fill" id="barFill"></div>
+      </div>
+      <div class="score-dots" id="scoreDots">
+        <div class="dot" id="d1"></div>
+        <div class="dot" id="d2"></div>
+        <div class="dot" id="d3"></div>
+        <div class="dot" id="d4"></div>
+        <div class="dot" id="d5"></div>
+      </div>
+    </div>
+
+    <div class="entropy-row">
+      <span class="entropy-label">Estimated entropy</span>
+      <span class="entropy-value" id="entropyVal">— bits</span>
+    </div>
+
+    <div class="criteria-grid" id="criteriaGrid">
+      <div class="criterion unmet" id="c-length">
+        <span class="criterion-icon">✦</span>
+        <span class="criterion-text">8+ chars</span>
+      </div>
+      <div class="criterion unmet" id="c-upper">
+        <span class="criterion-icon">✦</span>
+        <span class="criterion-text">Uppercase</span>
+      </div>
+      <div class="criterion unmet" id="c-lower">
+        <span class="criterion-icon">✦</span>
+        <span class="criterion-text">Lowercase</span>
+      </div>
+      <div class="criterion unmet" id="c-number">
+        <span class="criterion-icon">✦</span>
+        <span class="criterion-text">Numbers</span>
+      </div>
+      <div class="criterion unmet" id="c-special">
+        <span class="criterion-icon">✦</span>
+        <span class="criterion-text">Symbols</span>
+      </div>
+      <div class="criterion unmet" id="c-long">
+        <span class="criterion-icon">✦</span>
+        <span class="criterion-text">16+ chars</span>
+      </div>
+    </div>
+
+    <div class="suggestions">
+      <p class="suggestions-label">Suggestions</p>
+      <ul class="suggestion-list" id="suggestionList">
+        <li class="suggestion-item">Start typing to analyze your password.</li>
+      </ul>
+    </div>
+  </div>
+</div>
+
+<script>
+  const input       = document.getElementById('password');
+  const toggleBtn   = document.getElementById('toggleBtn');
+  const eyeIcon     = document.getElementById('eyeIcon');
+  const barFill     = document.getElementById('barFill');
+  const strengthText = document.getElementById('strengthText');
+  const entropyVal  = document.getElementById('entropyVal');
+  const suggList    = document.getElementById('suggestionList');
+  const dots        = [1,2,3,4,5].map(i => document.getElementById('d'+i));
+
+  const criteria = {
+    length:  document.getElementById('c-length'),
+    upper:   document.getElementById('c-upper'),
+    lower:   document.getElementById('c-lower'),
+    number:  document.getElementById('c-number'),
+    special: document.getElementById('c-special'),
+    long:    document.getElementById('c-long'),
+  };
+
+  toggleBtn.addEventListener('click', () => {
+    const isPass = input.type === 'password';
+    input.type = isPass ? 'text' : 'password';
+    eyeIcon.innerHTML = isPass
+      ? `<path stroke-linecap="round" stroke-linejoin="round" d="M3 3l18 18M10.477 10.477A3 3 0 0013.5 13.5m-2.022-2.022A3 3 0 0110.5 10.5m-.023.977A3 3 0 0012 15a3 3 0 002.523-1.477M6.228 6.228A10.45 10.45 0 002.458 12C3.732 16.057 7.523 19 12 19c1.7 0 3.3-.42 4.695-1.164M9.88 4.24A9.969 9.969 0 0112 4c4.478 0 8.268 2.943 9.542 7a10.05 10.05 0 01-1.17 2.7"/>`
+      : `<path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.477 0 8.268 2.943 9.542 7-1.274 4.057-5.065 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/><circle cx="12" cy="12" r="3"/>`;
+  });
+
+  function calcEntropy(pwd) {
+    let pool = 0;
+    if (/[a-z]/.test(pwd)) pool += 26;
+    if (/[A-Z]/.test(pwd)) pool += 26;
+    if (/[0-9]/.test(pwd)) pool += 10;
+    if (/[^a-zA-Z0-9]/.test(pwd)) pool += 32;
+    return pool > 0 ? Math.round(pwd.length * Math.log2(pool)) : 0;
+  }
+
+  function setCriterion(el, met) {
+    el.className = 'criterion ' + (met ? 'met' : 'unmet');
+    el.querySelector('.criterion-icon').textContent = met ? '✔' : '✦';
+  }
+
+  function setDots(score, cls) {
+    dots.forEach((d, i) => {
+      d.className = 'dot' + (i < score ? ' active ' + cls : '');
+    });
+  }
+
+  input.addEventListener('input', () => {
+    const pwd = input.value;
+
+    if (!pwd) {
+      barFill.className = 'bar-fill';
+      strengthText.textContent = '—';
+      strengthText.className = 'strength-text empty';
+      entropyVal.textContent = '— bits';
+      entropyVal.className = 'entropy-value';
+      setDots(0, '');
+      Object.values(criteria).forEach(el => setCriterion(el, false));
+      suggList.innerHTML = '<li class="suggestion-item">Start typing to analyze your password.</li>';
+      return;
+    }
+
+    const hasUpper   = /[A-Z]/.test(pwd);
+    const hasLower   = /[a-z]/.test(pwd);
+    const hasNumber  = /[0-9]/.test(pwd);
+    const hasSpecial = /[^a-zA-Z0-9]/.test(pwd);
+    const hasLength  = pwd.length >= 8;
+    const hasLong    = pwd.length >= 16;
+
+    setCriterion(criteria.length,  hasLength);
+    setCriterion(criteria.upper,   hasUpper);
+    setCriterion(criteria.lower,   hasLower);
+    setCriterion(criteria.number,  hasNumber);
+    setCriterion(criteria.special, hasSpecial);
+    setCriterion(criteria.long,    hasLong);
+
+    let score = [hasLength, hasUpper, hasLower, hasNumber, hasSpecial].filter(Boolean).length;
+    if (hasLong) score = Math.min(5, score + 1);
+
+    const entropy = calcEntropy(pwd);
+    entropyVal.textContent = entropy + ' bits';
+
+    let level, cls;
+    if (score <= 2 || pwd.length < 6) {
+      level = 'Weak'; cls = 'weak';
+    } else if (score <= 3) {
+      level = 'Medium'; cls = 'medium';
+    } else {
+      level = 'Strong'; cls = 'strong';
+    }
+
+    barFill.className = 'bar-fill ' + cls;
+    strengthText.textContent = level;
+    strengthText.className = 'strength-text ' + cls;
+    entropyVal.className = 'entropy-value ' + cls;
+    setDots(score, cls);
+
+    const suggs = [];
+    if (!hasLength)  suggs.push('Use at least 8 characters for a stronger password.');
+    if (!hasUpper)   suggs.push('Add uppercase letters (A–Z) to increase complexity.');
+    if (!hasLower)   suggs.push('Mix in lowercase letters (a–z).');
+    if (!hasNumber)  suggs.push('Include at least one number (0–9).');
+    if (!hasSpecial) suggs.push('Add special characters like !@#$%^&* for extra strength.');
+    if (!hasLong)    suggs.push('Aim for 16+ characters — longer is always better.');
+    if (pwd.length >= 8 && /^[a-zA-Z]+$/.test(pwd)) suggs.push('Avoid using only letters — mix in numbers and symbols.');
+
+    if (suggs.length === 0) {
+      suggList.innerHTML = '<li><span class="no-suggestions">✔ Your password looks great!</span></li>';
+    } else {
+      suggList.innerHTML = suggs
+        .map((s,i) => `<li class="suggestion-item" style="animation-delay:${i*0.06}s">${s}</li>`)
+        .join('');
+    }
+  });
+</script>
+</body>
+</html>
